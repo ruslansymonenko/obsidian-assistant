@@ -10,3 +10,14 @@ class Message:
     source: str
     timestamp: datetime
     raw: dict = field(default_factory=dict)
+
+
+@dataclass
+class ClassifiedNote:
+    """Structured result returned by any classifier implementation."""
+
+    type: str
+    title: str
+    tags: list[str]
+    summary: str
+    content: str
