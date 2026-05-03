@@ -14,5 +14,5 @@ class AbstractSource(BaseModule, ABC):
     """
 
     @abstractmethod
-    def start(self) -> None:
-        """Begin listening for incoming messages (blocking call)."""
+    async def run(self) -> None:
+        """Begin listening for incoming messages (long-running coroutine)."""

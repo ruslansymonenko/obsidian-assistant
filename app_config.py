@@ -7,6 +7,7 @@ To swap a module for a different implementation:
   3. No other file needs to change.
 """
 
+from modules.api.module import FastAPIModule
 from modules.classifier.gemini.module import GeminiClassifierModule
 from modules.config.module import ConfigModule
 from modules.event_bus.module import EventBusModule
@@ -23,4 +24,5 @@ ACTIVE_MODULES = [
     MarkdownStorageModule(),
     ProcessorModule(),
     TelegramSourceModule(),
+    FastAPIModule(),
 ]

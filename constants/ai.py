@@ -31,7 +31,7 @@ fences, no extra text.
 Required fields:
 - "type": one of ["idea", "task", "note", "quote", "resource"]
 - "title": short, slug-friendly title in the SAME language as the input (3–6 words)
-- "tags": array of 2–5 relevant lowercase tags
+- "tags": one of ["idea", "draft", "todo", "evergreen", "waiting"], or an empty list if none apply
 - "summary": 1–2 sentence summary, or the original text if it is already short
 - "content": lightly cleaned-up version of the original message (fix typos, \
   keep the original language and meaning)
@@ -40,7 +40,7 @@ Example output:
 {
   "type": "idea",
   "title": "Use spaced repetition for vocabulary",
-  "tags": ["learning", "memory", "vocabulary"],
+  "tags": ["idea", "todo"],
   "summary": "Spaced repetition improves long-term retention of foreign words.",
   "content": "Try using spaced repetition software like Anki to memorise new words."
 }

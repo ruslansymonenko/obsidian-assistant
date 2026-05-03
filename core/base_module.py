@@ -33,5 +33,8 @@ class BaseModule(ABC):
     async def setup(self, registry: "ServiceRegistry") -> None:
         """Initialise the module.  Resolve dependencies via *registry*."""
 
+    async def run(self) -> None:
+        """Long-running coroutine.  Override for modules that run indefinitely."""
+
     async def teardown(self) -> None:
         """Release resources held by this module."""

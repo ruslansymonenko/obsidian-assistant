@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections import defaultdict, deque
 
@@ -97,20 +98,36 @@ class ServiceRegistry:
     async def startup(self) -> None:
         """Set up all modules in dependency order."""
         ordered = self._topological_order()
-        logger.info(
-            "Starting up modules in order: %s", [m.name for m in ordered]
-        )
+        logger.info("Starting up modules in order: %s", [m.name for m in ordered])
         for module in ordered:
             logger.debug("Setting up module '%s'", module.name)
             await module.setup(self)
             logger.info("Module '%s' is ready", module.name)
 
+    async def run(self) -> None:
+        """Gather all long-running module coroutines concurrently.
+
+        Only modules that override ``run()`` are included — modules that
+        inherit the no-op base implementation are skipped.
+        """
+        runners = [
+            m.run() for m in self._modules.values() if type(m).run is not BaseModule.run
+        ]
+        if runners:
+            logger.info(
+                "Running long-lived modules: %s",
+                [
+                    m.name
+                    for m in self._modules.values()
+                    if type(m).run is not BaseModule.run
+                ],
+            )
+            await asyncio.gather(*runners)
+
     async def shutdown(self) -> None:
         """Tear down all modules in reverse dependency order."""
         ordered = list(reversed(self._topological_order()))
-        logger.info(
-            "Shutting down modules in order: %s", [m.name for m in ordered]
-        )
+        logger.info("Shutting down modules in order: %s", [m.name for m in ordered])
         for module in ordered:
             logger.debug("Tearing down module '%s'", module.name)
             await module.teardown()

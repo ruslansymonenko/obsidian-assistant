@@ -8,7 +8,6 @@ from app_config import ACTIVE_MODULES
 from constants.app import APP_NAME, LOG_LEVEL
 from core.log_setup import console, setup_logging
 from core.registry import ServiceRegistry
-from modules.source.base import AbstractSource
 
 
 def _print_banner() -> None:
@@ -19,14 +18,21 @@ def _print_banner() -> None:
     console.print(Panel(content, border_style="cyan", padding=(1, 4)))
 
 
-async def _startup(registry: ServiceRegistry) -> None:
-    """Run registry startup wrapped in a Rich status spinner."""
+async def _run(registry: ServiceRegistry) -> None:
+    """Set up all modules, then run all long-lived coroutines concurrently."""
     with console.status(
         "[bold cyan]Initialising modules…[/bold cyan]",
         spinner="dots",
         spinner_style="cyan",
     ):
         await registry.startup()
+
+    console.rule("[bold green]All modules ready — running[/bold green]")
+
+    try:
+        await registry.run()
+    finally:
+        await registry.shutdown()
 
 
 def main() -> None:
@@ -37,12 +43,7 @@ def main() -> None:
     for module in ACTIVE_MODULES:
         registry.register(module)
 
-    asyncio.run(_startup(registry))
-
-    console.rule("[bold green]All modules ready — starting source[/bold green]")
-
-    source: AbstractSource = registry.resolve("source")
-    source.start()
+    asyncio.run(_run(registry))
 
 
 if __name__ == "__main__":
