@@ -1,30 +1,40 @@
-"""
-NoteWriter — persists classified notes to daily Markdown log files.
+"""MarkdownStorageModule — stores classified notes as daily Markdown files."""
 
-Storage layout:  <output_root>/<NOTES_SUBFOLDER>/YYYY-MM-DD.md
-
-Each entry is appended so a single file collects all notes for the day.
-The writer is intentionally storage-agnostic: it knows nothing about
-Telegram, Obsidian, or any other external system.
-"""
+from __future__ import annotations
 
 import logging
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from constants.storage import DATE_FORMAT, NOTES_SUBFOLDER, TIME_FORMAT
+from modules.storage.base import AbstractStorage
+
+if TYPE_CHECKING:
+    from core.registry import ServiceRegistry
 
 logger = logging.getLogger(__name__)
 
 
-class NoteWriter:
+class MarkdownStorageModule(AbstractStorage):
     """
     Writes classified notes to daily Markdown files under
     ``<output_path>/<NOTES_SUBFOLDER>/YYYY-MM-DD.md``.
+
+    Registered as ``"storage"``.  Depends on ``"config"`` for the output path.
     """
 
-    def __init__(self, output_path: str | Path) -> None:
-        self._base_dir = Path(output_path) / NOTES_SUBFOLDER
+    name = "storage"
+    dependencies = ["config"]
+
+    def __init__(self) -> None:
+        self._base_dir: Path | None = None
+
+    async def setup(self, registry: "ServiceRegistry") -> None:
+        from modules.config.module import ConfigModule
+
+        cfg: ConfigModule = registry.resolve("config")  # type: ignore[assignment]
+        self._base_dir = Path(cfg.settings.output_path) / NOTES_SUBFOLDER
         self._base_dir.mkdir(parents=True, exist_ok=True)
         logger.info("Notes folder ready: %s", self._base_dir.resolve())
 
@@ -33,10 +43,11 @@ class NoteWriter:
     # ------------------------------------------------------------------
 
     def _daily_file(self, date: datetime) -> Path:
+        assert self._base_dir is not None
         return self._base_dir / f"{date.strftime(DATE_FORMAT)}.md"
 
     # ------------------------------------------------------------------
-    # Public API
+    # AbstractStorage interface
     # ------------------------------------------------------------------
 
     def write(

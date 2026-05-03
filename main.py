@@ -1,26 +1,22 @@
+import asyncio
 import logging
 
-from ai.classifier import Classifier
-from config import load_settings
+from app_config import ACTIVE_MODULES
 from constants.app import LOG_FORMAT, LOG_LEVEL
-from core.note_writer import NoteWriter
-from core.processor import Processor
-from sources.telegram_source import TelegramSource
+from core.registry import ServiceRegistry
+from modules.source.base import AbstractSource
 
 logging.basicConfig(level=LOG_LEVEL, format=LOG_FORMAT)
 
 
 def main() -> None:
-    settings = load_settings()
+    registry = ServiceRegistry()
+    for module in ACTIVE_MODULES:
+        registry.register(module)
 
-    classifier = Classifier(api_key=settings.gemini_api_key)
-    note_writer = NoteWriter(output_path=settings.output_path)
-    processor = Processor(classifier=classifier, note_writer=note_writer)
+    asyncio.run(registry.startup())
 
-    source = TelegramSource(
-        token=settings.telegram_bot_token,
-        processor=processor.process,
-    )
+    source: AbstractSource = registry.resolve("source") 
     source.start()
 
 
