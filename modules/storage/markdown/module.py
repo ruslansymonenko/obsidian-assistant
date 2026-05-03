@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 class MarkdownStorageModule(AbstractStorage):
     """
     Writes classified notes to daily Markdown files under
-    ``<output_path>/<NOTES_SUBFOLDER>/YYYY-MM-DD.md``.
+    ``<output_path>/<NOTES_SUBFOLDER>/ai-YYYY-MM-DD.md``.
 
     Registered as ``"storage"``.  Depends on ``"config"`` for the output path.
     """
@@ -44,7 +44,7 @@ class MarkdownStorageModule(AbstractStorage):
 
     def _daily_file(self, date: datetime) -> Path:
         assert self._base_dir is not None
-        return self._base_dir / f"{date.strftime(DATE_FORMAT)}.md"
+        return self._base_dir / f"ai-{date.strftime(DATE_FORMAT)}.md"
 
     # ------------------------------------------------------------------
     # AbstractStorage interface

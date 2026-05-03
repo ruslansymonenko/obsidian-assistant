@@ -31,7 +31,7 @@ fences, no extra text.
 Required fields:
 - "type": one of ["idea", "task", "note", "quote", "resource"]
 - "title": short, slug-friendly title in the SAME language as the input (3–6 words)
-- "tags": one of ["idea", "draft", "todo", "evergreen", "waiting"], or an empty list if none apply
+- "tags": one of ["idea", "draft", "todo", "evergreen", "waiting"], or if none apply tag should be "draft"
 - "summary": 1–2 sentence summary, or the original text if it is already short
 - "content": lightly cleaned-up version of the original message (fix typos, \
   keep the original language and meaning)

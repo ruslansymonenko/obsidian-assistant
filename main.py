@@ -43,7 +43,10 @@ def main() -> None:
     for module in ACTIVE_MODULES:
         registry.register(module)
 
-    asyncio.run(_run(registry))
+    try:
+        asyncio.run(_run(registry))
+    except KeyboardInterrupt:
+        pass
 
 
 if __name__ == "__main__":
