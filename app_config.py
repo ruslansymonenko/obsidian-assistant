@@ -14,6 +14,7 @@ from modules.event_bus.module import EventBusModule
 from modules.logger.module import LoggerModule
 from modules.processor.module import ProcessorModule
 from modules.source.telegram.module import TelegramSourceModule
+from modules.speech.faster_whisper.module import FasterWhisperSpeechModule
 from modules.storage.markdown.module import MarkdownStorageModule
 
 ACTIVE_MODULES = [
@@ -23,6 +24,7 @@ ACTIVE_MODULES = [
     GeminiClassifierModule(),
     MarkdownStorageModule(),
     ProcessorModule(),
+    FasterWhisperSpeechModule(),
     TelegramSourceModule(),
     FastAPIModule(),
 ]
