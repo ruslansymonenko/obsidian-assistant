@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
+from constants.storage import DEFAULT_OUTPUT_PATH
+
 load_dotenv()
 
 
@@ -21,12 +23,13 @@ def _require(key: str) -> str:
 class Settings:
     telegram_bot_token: str
     gemini_api_key: str
-    vault_path: str
+    output_path: str
 
 
 def load_settings() -> Settings:
     return Settings(
         telegram_bot_token=_require("TELEGRAM_BOT_TOKEN"),
         gemini_api_key=_require("GEMINI_API_KEY"),
-        vault_path=os.getenv("VAULT_PATH", "./vault"),
+        # Also accepts legacy VAULT_PATH for backward compatibility
+        output_path=os.getenv("OUTPUT_PATH") or os.getenv("VAULT_PATH", DEFAULT_OUTPUT_PATH),
     )

@@ -50,7 +50,7 @@ class TelegramSource(BaseSource):
 
         try:
             await self._processor(message)
-            await tg_message.reply_text("Saved to your vault.")
+            await tg_message.reply_text("Note saved.")
         except Exception:
             logger.exception("Failed to process message %s", tg_message.message_id)
             await tg_message.reply_text("Something went wrong. Please try again.")
