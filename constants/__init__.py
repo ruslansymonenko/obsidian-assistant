@@ -10,7 +10,7 @@ from constants.ai import (
     NOTE_TYPES,
     SYSTEM_PROMPT,
 )
-from constants.app import APP_NAME, LOG_FORMAT, LOG_LEVEL
+from constants.app import APP_NAME, LOG_LEVEL
 from constants.storage import (
     DATE_FORMAT,
     DEFAULT_OUTPUT_PATH,
@@ -26,7 +26,6 @@ __all__ = [
     "SYSTEM_PROMPT",
     # app
     "APP_NAME",
-    "LOG_FORMAT",
     "LOG_LEVEL",
     # storage
     "DATE_FORMAT",
