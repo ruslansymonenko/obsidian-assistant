@@ -1,21 +1,10 @@
 import asyncio
-import logging
-
-from rich.panel import Panel
-from rich.text import Text
 
 from app_config import ACTIVE_MODULES
-from constants.app import APP_NAME, LOG_LEVEL
+from constants.app import LOG_LEVEL
 from core.log_setup import console, setup_logging
 from core.registry import ServiceRegistry
-
-
-def _print_banner() -> None:
-    """Display a startup banner in the terminal."""
-    title = Text(APP_NAME.upper(), style="bold cyan")
-    subtitle = Text("AI-powered message assistant", style="dim white")
-    content = Text.assemble(title, "\n", subtitle, justify="center")
-    console.print(Panel(content, border_style="cyan", padding=(1, 4)))
+from utils.print_banner import print_banner
 
 
 async def _run(registry: ServiceRegistry) -> None:
@@ -37,7 +26,7 @@ async def _run(registry: ServiceRegistry) -> None:
 
 def main() -> None:
     setup_logging(level=LOG_LEVEL)
-    _print_banner()
+    print_banner()
 
     registry = ServiceRegistry()
     for module in ACTIVE_MODULES:

@@ -6,7 +6,8 @@ import logging
 from typing import TYPE_CHECKING
 
 from core.base_module import BaseModule
-from core.models import Message
+from core.models import ClassifiedNote, Message
+from modules.classifier.base import ClassifierUnavailableError
 
 if TYPE_CHECKING:
     from core.registry import ServiceRegistry
@@ -20,6 +21,10 @@ class ProcessorModule(BaseModule):
     Subscribes to the ``message.received`` event and processes each message:
       1. Classify with the configured classifier.
       2. Persist via the configured storage backend.
+
+    If the classifier is entirely unavailable (ClassifierUnavailableError), a
+    minimal draft note is saved from the raw user input and the error is
+    re-raised so the transport layer can notify the user.
 
     Registered as ``"processor"``.
     Depends on ``"classifier"``, ``"storage"``, ``"event_bus"``.
@@ -48,7 +53,32 @@ class ProcessorModule(BaseModule):
             "Processing message from '%s' at %s", message.source, message.timestamp
         )
 
-        note = await self._classifier.classify(message.text)
+        try:
+            note = await self._classifier.classify(message.text)
+        except ClassifierUnavailableError:
+            # All AI models failed — build a minimal draft from the raw input
+            # so the user's content is never lost.
+            first_words = " ".join(message.text.split()[:5])
+            note = ClassifiedNote(
+                type="note",
+                title=first_words,
+                tags=["draft"],
+                summary=message.text,
+                content=message.text,
+            )
+            self._storage.write(
+                timestamp=message.timestamp,
+                title=note.title,
+                note_type=note.type,
+                tags=note.tags,
+                content=note.content,
+            )
+            logger.warning(
+                "Saved fallback draft note '%s' — AI classifier was unavailable.",
+                note.title,
+            )
+            # Re-raise so the transport layer (e.g. Telegram) can notify the user.
+            raise
 
         self._storage.write(
             timestamp=message.timestamp,

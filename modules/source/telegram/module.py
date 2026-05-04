@@ -10,9 +10,11 @@ from datetime import timezone
 from typing import TYPE_CHECKING
 
 from telegram import Update
+from telegram.constants import ChatAction
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
 from core.models import Message
+from modules.classifier.base import ClassifierUnavailableError
 from modules.source.base import AbstractSource
 
 if TYPE_CHECKING:
@@ -20,6 +22,31 @@ if TYPE_CHECKING:
     from modules.speech.base import AbstractSpeech
 
 logger = logging.getLogger(__name__)
+
+# Message sent to the user when every AI model is unavailable.
+_FALLBACK_REPLY = (
+    "AI processing was temporarily unavailable — your note has been saved as a draft. "
+    "You can review or update it later. \U0001f4dd"
+)
+
+
+async def _keep_typing(update: Update) -> None:
+    """
+    Repeatedly send the ``typing`` chat action every 4 seconds.
+
+    Run as an asyncio.Task; cancel it once the actual response is ready.
+    This covers the full wait — including model switching during fallback.
+    """
+    chat = update.effective_chat
+    if chat is None:
+        return
+    try:
+        while True:
+            await chat.send_action(ChatAction.TYPING)
+            # Telegram's typing indicator expires after ~5 s, so refresh before then.
+            await asyncio.sleep(4)
+    except asyncio.CancelledError:
+        pass  # normal shutdown — task was cancelled by the caller
 
 
 class TelegramSourceModule(AbstractSource):
@@ -89,12 +116,24 @@ class TelegramSourceModule(AbstractSource):
             },
         )
 
+        # Show typing indicator while we wait for AI processing (including retries).
+        typing_task = asyncio.create_task(_keep_typing(update))
         try:
             await self._emit_message("message.received", message=message)
             await tg_message.reply_text("Note saved.")
+        except ClassifierUnavailableError:
+            # Processor already saved a draft — just inform the user.
+            logger.warning(
+                "Sending fallback notification for message %s", tg_message.message_id
+            )
+            await tg_message.reply_text(_FALLBACK_REPLY)
         except Exception:
             logger.exception("Failed to process message %s", tg_message.message_id)
             await tg_message.reply_text("Something went wrong. Please try again.")
+        finally:
+            # Stop the typing animation regardless of outcome.
+            typing_task.cancel()
+            await asyncio.shield(typing_task)
 
     async def _handle_voice(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
@@ -147,14 +186,25 @@ class TelegramSourceModule(AbstractSource):
             },
         )
 
+        # Show typing indicator while AI processes the transcribed text.
+        typing_task = asyncio.create_task(_keep_typing(update))
         try:
             await self._emit_message("message.received", message=message)
             await tg_message.reply_text("Note saved.")
+        except ClassifierUnavailableError:
+            logger.warning(
+                "Sending fallback notification for voice message %s",
+                tg_message.message_id,
+            )
+            await tg_message.reply_text(_FALLBACK_REPLY)
         except Exception:
             logger.exception(
                 "Failed to process voice message %s", tg_message.message_id
             )
             await tg_message.reply_text("Something went wrong. Please try again.")
+        finally:
+            typing_task.cancel()
+            await asyncio.shield(typing_task)
 
     async def run(self) -> None:
         """Start long-polling under the shared event loop (non-blocking to other modules)."""

@@ -6,6 +6,16 @@ from core.base_module import BaseModule
 from core.models import ClassifiedNote
 
 
+class ClassifierUnavailableError(Exception):
+    """
+    Raised when no classifier backend can produce a response
+    (e.g. all Gemini models returned 503 or a network error occurred).
+
+    The processor catches this to save a draft note and re-raises it so the
+    transport layer (e.g. Telegram) can notify the user.
+    """
+
+
 class AbstractClassifier(BaseModule, ABC):
     """
     Shared interface for all classifier backends.
