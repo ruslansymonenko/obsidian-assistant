@@ -71,8 +71,10 @@ class MarkdownStorageModule(AbstractStorage):
         )
 
         if not file_path.exists():
-            date_header = f"# {timestamp.strftime(DATE_FORMAT)}\n"
-            file_path.write_text(date_header, encoding="utf-8")
+            note_file_header = (
+                f"# AI Assistant Notes for {timestamp.strftime(DATE_FORMAT)}\n"
+            )
+            file_path.write_text(note_file_header, encoding="utf-8")
             logger.debug("Created new daily log: %s", file_path)
 
         with file_path.open("a", encoding="utf-8") as fh:
