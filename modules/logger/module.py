@@ -22,14 +22,17 @@ Planned extension points (see TODO markers below)
 
 from __future__ import annotations
 
+import datetime
+import json
 import logging
+import logging.handlers
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
 from rich.panel import Panel
 from rich.table import Table
 
-from constants.app import LOG_LEVEL
+from constants.app import LOG_DIR, LOG_FILE, LOG_LEVEL
 from core.base_module import BaseModule
 from core.log_setup import console, setup_logging
 
@@ -37,6 +40,42 @@ if TYPE_CHECKING:
     from core.registry import ServiceRegistry
 
 logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# JSON formatter — one compact JSON object per line (JSON Lines)
+# ---------------------------------------------------------------------------
+
+
+class _JsonFormatter(logging.Formatter):
+    """Serialises each :class:`logging.LogRecord` to a single JSON line.
+
+    Fields written per record:
+
+    * ``ts``     — ISO-8601 UTC timestamp with millisecond precision.
+    * ``level``  — Uppercase level name (``DEBUG``, ``INFO``, …).
+    * ``logger`` — Name of the logger that emitted the record.
+    * ``msg``    — Fully-rendered log message (args applied).
+    * ``exc``    — Formatted exception traceback, present only when an
+                   exception is attached to the record.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:  # noqa: D102
+        ts = (
+            datetime.datetime.fromtimestamp(
+                record.created, tz=datetime.timezone.utc
+            ).strftime("%Y-%m-%dT%H:%M:%S.")
+            + f"{int(record.msecs):03d}Z"
+        )
+        data: dict = {
+            "ts": ts,
+            "level": record.levelname,
+            "logger": record.name,
+            "msg": record.getMessage(),
+        }
+        if record.exc_info:
+            data["exc"] = self.formatException(record.exc_info)
+        return json.dumps(data, ensure_ascii=False)
 
 
 # ---------------------------------------------------------------------------
@@ -128,6 +167,7 @@ class LoggerModule(BaseModule):
 
     def __init__(self) -> None:
         self._stats_handler = _StatsHandler()
+        self._file_handler: logging.handlers.RotatingFileHandler | None = None
         self._level = LOG_LEVEL
 
     # ------------------------------------------------------------------
@@ -135,29 +175,42 @@ class LoggerModule(BaseModule):
     # ------------------------------------------------------------------
 
     async def setup(self, registry: "ServiceRegistry") -> None:  # noqa: ARG002
-        """Initialise Rich logging and attach the stats handler."""
+        """Initialise Rich logging, attach the stats handler, and open the JSON file sink."""
         setup_logging(level=self._level)
 
-        # Attach the stats handler to the root logger so it sees every record
-        # regardless of which child logger emitted it.
         root = logging.getLogger()
         root.addHandler(self._stats_handler)
 
-        logger.debug("LoggerModule ready (level=%s)", logging.getLevelName(self._level))
+        # --- JSON file sink ---------------------------------------------------
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        self._file_handler = logging.handlers.RotatingFileHandler(
+            LOG_FILE,
+            maxBytes=10 * 1024 * 1024,  # 10 MB per file
+            backupCount=5,
+            encoding="utf-8",
+        )
+        self._file_handler.setLevel(logging.DEBUG)
+        self._file_handler.setFormatter(_JsonFormatter())
+        root.addHandler(self._file_handler)
+        # ----------------------------------------------------------------------
 
-        # TODO: file sink — add a JSON file handler here, e.g.:
-        # from logging.handlers import RotatingFileHandler
-        # import json_log_formatter
-        # file_handler = RotatingFileHandler("logs/app.jsonl", maxBytes=10_000_000, backupCount=5)
-        # file_handler.setFormatter(json_log_formatter.JSONFormatter())
-        # root.addHandler(file_handler)
+        logger.debug(
+            "LoggerModule ready (level=%s, file=%s)",
+            logging.getLevelName(self._level),
+            LOG_FILE,
+        )
 
     async def teardown(self) -> None:
-        """Print a log-statistics summary and detach the stats handler."""
+        """Print a log-statistics summary and detach all handlers added by this module."""
         self._print_stats_panel()
 
         root = logging.getLogger()
         root.removeHandler(self._stats_handler)
+
+        if self._file_handler is not None:
+            root.removeHandler(self._file_handler)
+            self._file_handler.close()
+            self._file_handler = None
 
     # ------------------------------------------------------------------
     # Public API

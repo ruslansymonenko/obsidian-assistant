@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{APP_NAME} — Logs</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e6e8f0; min-height: 100vh; }
+
+    /* ---- header ---- */
+    header { background: #1a1d27; border-bottom: 1px solid #2d3050; padding: 14px 24px; display: flex; align-items: center; gap: 12px; }
+    header h1 { font-size: 1.05rem; font-weight: 600; color: #fff; }
+    .pill { background: #2d3050; color: #a0a8c0; font-size: .72rem; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+
+    /* ---- toolbar ---- */
+    .toolbar { display: flex; gap: 10px; align-items: center; padding: 10px 24px; background: #13161f; border-bottom: 1px solid #2d3050; flex-wrap: wrap; }
+    .toolbar label { font-size: .78rem; color: #a0a8c0; }
+    .toolbar select,
+    .toolbar input[type=text],
+    .toolbar input[type=number] { background: #1a1d27; border: 1px solid #2d3050; color: #e6e8f0; padding: 5px 9px; border-radius: 6px; font-size: .83rem; outline: none; transition: border-color .15s; }
+    .toolbar select:focus,
+    .toolbar input:focus { border-color: #4f6ef7; }
+    .toolbar .btn-apply { background: #4f6ef7; color: #fff; border: none; padding: 6px 18px; border-radius: 6px; font-size: .83rem; cursor: pointer; transition: background .15s; }
+    .toolbar .btn-apply:hover { background: #3a5be0; }
+    .toolbar .sep { flex: 1; }
+    .toolbar .btn-refresh { background: #1a1d27; color: #e6e8f0; border: 1px solid #2d3050; padding: 6px 14px; border-radius: 6px; font-size: .83rem; cursor: pointer; transition: background .15s; }
+    .toolbar .btn-refresh:hover { background: #2d3050; }
+
+    /* ---- main table ---- */
+    main { padding: 12px 24px; overflow-x: auto; }
+    .sub { font-size: .78rem; color: #7c8cb0; margin-bottom: 8px; min-height: 1.1em; }
+    table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+    th { text-align: left; color: #7c8cb0; font-weight: 600; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; padding: 8px 10px; border-bottom: 1px solid #2d3050; white-space: nowrap; }
+    td { padding: 7px 10px; border-bottom: 1px solid #181b26; vertical-align: top; }
+    tr.log-row:hover td { background: #1a1d27; }
+    .ts  { white-space: nowrap; color: #7c8cb0; font-family: monospace; font-size: .78rem; }
+    .lgr { color: #7c8cb0; font-family: monospace; font-size: .78rem; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .msg { color: #e6e8f0; word-break: break-word; }
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .68rem; font-weight: 700; letter-spacing: .04em; }
+    .empty-cell { text-align: center; padding: 60px 20px; color: #4a5070; font-size: .95rem; }
+    tr.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{APP_NAME} — Log Viewer</h1>
+    <span class="pill">{TOTAL_COUNT} records</span>
+  </header>
+
+  <form class="toolbar" method="get" action="/logs">
+    <label for="lvl-sel">Level</label>
+    <select id="lvl-sel" name="level">{LEVEL_OPTIONS}</select>
+
+    <label for="lim-in">Limit</label>
+    <input id="lim-in" type="number" name="limit" value="{LIMIT}" min="1" max="50000" style="width:76px">
+
+    <label for="srch-in">Search</label>
+    <input id="srch-in" type="text" name="search" value="{SEARCH}"
+           placeholder="filter messages…" style="width:230px" autocomplete="off">
+
+    <button class="btn-apply" type="submit">Apply</button>
+    <span class="sep"></span>
+    <button class="btn-refresh" type="button" onclick="location.reload()">↻ Refresh</button>
+  </form>
+
+  <main>
+    <div class="sub" id="sub-line"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Level</th>
+          <th>Logger</th>
+          <th>Message</th>
+        </tr>
+      </thead>
+      <tbody id="log-body">
+        {ROWS}
+      </tbody>
+    </table>
+  </main>
+
+  <script>
+    (function () {
+      var input = document.getElementById('srch-in');
+      var body  = document.getElementById('log-body');
+      var sub   = document.getElementById('sub-line');
+
+      function allRows()     { return body.querySelectorAll('tr.log-row'); }
+      function visibleRows() { return body.querySelectorAll('tr.log-row:not(.hidden)'); }
+
+      function updateSub() {
+        var vis   = visibleRows().length;
+        var total = allRows().length;
+        sub.textContent = vis < total
+          ? ('Showing ' + vis + ' of ' + total + ' records (live filter)')
+          : '';
+      }
+
+      input.addEventListener('input', function () {
+        var q = this.value.toLowerCase();
+        allRows().forEach(function (row) {
+          if (!q) { row.classList.remove('hidden'); return; }
+          var hit = (row.dataset.msg || '').includes(q) || (row.dataset.lgr || '').includes(q);
+          row.classList.toggle('hidden', !hit);
+        });
+        updateSub();
+      });
+
+      updateSub();
+    })();
+  </script>
+</body>
+</html>
